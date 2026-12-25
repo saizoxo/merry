@@ -8,6 +8,7 @@ import { MusicBox } from './music.js';
 import { createWorld } from './world.js';
 import { makePostcard } from './postcard.js';
 import { swipeDirection } from './swipe.js';
+import { makeFilm } from './film.js';
 import songUrl from './assets/two.mp3';
 
 const STORAGE_KEY = 'a-little-christmas:v1';
@@ -46,6 +47,20 @@ const shakeBtn = $('shake');
 const postcardBtn = $('postcard');
 const postcardLabel = $('postcard-label');
 const hideAgainBtn = $('hide-again');
+const openFilmBtn = $('open-film');
+const filmDialog = $('film');
+const filmClose = $('film-close');
+const filmKicker = $('film-kicker');
+const filmTitle = $('film-title');
+const filmLead = $('film-lead');
+const filmStatus = $('film-status');
+const filmMake = $('film-make');
+const filmSongOwn = $('film-song-own');
+const filmSongLullaby = $('film-song-lullaby');
+const filmSongOwnName = $('film-song-own-name');
+const filmSongOwnSub = $('film-song-own-sub');
+const filmSongLullabyName = $('film-song-lullaby-name');
+const filmSongLullabySub = $('film-song-lullaby-sub');
 
 const items = gift.items;
 const itemById = new Map(items.map((item) => [item.id, item]));
@@ -73,6 +88,8 @@ let postcardTimer = 0;
 let hideConfirmTimer = 0;
 let song = null;
 let songToastAt = 0;
+let filmMode = 'song';
+let filmBusy = false;
 let motionReady = false;
 let motionAsked = false;
 let lastAcc = null;
@@ -86,7 +103,15 @@ function loadState() {
     if (!raw) return { hung: [] };
     const parsed = JSON.parse(raw);
     const list = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.hung) ? parsed.hung : [];
-    return { hung: ids.filter((id) => list.includes(id)) };
+    const seen = new Set();
+    const hung = [];
+    list.forEach((id) => {
+      if (ids.includes(id) && !seen.has(id)) {
+        seen.add(id);
+        hung.push(id);
+      }
+    });
+    return { hung };
   } catch (error) {
     return { hung: [] };
   }
@@ -124,6 +149,7 @@ function buildStatic() {
   $('shake-icon').innerHTML = icon('shake');
   tagClose.innerHTML = icon('close');
   $('letter-close').innerHTML = icon('close');
+  filmClose.innerHTML = icon('close');
   tagMark.innerHTML = icon('star');
 
   const title = $('intro-title');
@@ -223,6 +249,7 @@ function updateCompletionUi() {
   body.classList.toggle('is-complete', complete);
   $('guide').textContent = complete ? 'All seven wishes are on our tree now. Stay as long as you like, gudiya.' : gift.guide;
   hideAgainBtn.hidden = state.hung.length === 0;
+  openFilmBtn.hidden = state.hung.length === 0;
 }
 
 function resetHideConfirm() {
@@ -406,7 +433,6 @@ async function hangCurrent() {
   }
 
   if (!state.hung.includes(id)) state.hung.push(id);
-  state.hung = ids.filter((itemId) => state.hung.includes(itemId));
   saveState();
   const count = state.hung.length;
   const finished = count === ids.length;
@@ -786,6 +812,13 @@ tagAction.addEventListener('click', hangCurrent);
 soundToggle.addEventListener('click', toggleSound);
 shakeBtn.addEventListener('click', shakeWorld);
 hideAgainBtn.addEventListener('click', hideGiftsAgain);
+openFilmBtn.addEventListener('click', () => openFilm(true));
+filmClose.addEventListener('click', closeFilm);
+filmMake.addEventListener('click', startFilmExport);
+filmSongOwn.addEventListener('click', () => { if (!filmBusy) setFilmMode('song'); });
+filmSongLullaby.addEventListener('click', () => { if (!filmBusy) setFilmMode('lullaby'); });
+filmDialog.addEventListener('cancel', (e) => { if (filmBusy) e.preventDefault(); });
+filmDialog.addEventListener('click', (e) => { if (e.target === filmDialog && !filmBusy) closeFilm(); });
 canvas.addEventListener('pointerdown', onSwipeDown);
 readLetterBtn.addEventListener('click', () => {
   if (!allHung() || pendingFinale || hangLock || letter.open) return;
