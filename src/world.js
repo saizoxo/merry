@@ -170,7 +170,7 @@ export function createWorld(canvas, handlers = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  let pixelCap = coarse ? 1.8 : 1.6;
+  let pixelCap = coarse ? 1.5 : 1.35;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelCap));
 
   const scene = new THREE.Scene();
@@ -189,7 +189,7 @@ export function createWorld(canvas, handlers = {}) {
   const moon = new THREE.DirectionalLight(0xd9ebff, 1.95);
   moon.position.set(-7, 11, 8);
   moon.castShadow = true;
-  const shadowRes = coarse ? 1024 : 1536;
+  const shadowRes = coarse ? 1024 : 1280;
   moon.shadow.mapSize.set(shadowRes, shadowRes);
   moon.shadow.camera.near = 1;
   moon.shadow.camera.far = 34;
@@ -1164,13 +1164,13 @@ export function createWorld(canvas, handlers = {}) {
   }
 
   const ITEM_META = {
-    star: { color: 0xffd178, glow: 0.4, glowSize: 1.08, hungScale: 1.34, hangRotY: -0.2, spin: 0.55, hit: 0.46, hitY: 0 },
-    flame: { color: 0xffae5e, glow: 0.4, glowSize: 1.08, hungScale: 0.96, hangRotY: 0, spin: 0.26, hit: 0.45, hitY: 0.02 },
-    heart: { color: 0xff7b70, glow: 0.36, glowSize: 1.0, hungScale: 1.0, hangRotY: 0, spin: 0.44, hit: 0.46, hitY: 0 },
-    key: { color: 0xffdd98, glow: 0.32, glowSize: 0.9, hungScale: 1.02, hangRotY: 0.28, spin: 0.5, hit: 0.45, hitY: -0.02 },
-    bell: { color: 0xffd074, glow: 0.34, glowSize: 0.96, hungScale: 0.94, hangRotY: 0.1, spin: 0.42, hit: 0.45, hitY: 0 },
-    snowflake: { color: 0xcfeff2, glow: 0.42, glowSize: 1.12, hungScale: 1.04, hangRotY: 0.08, spin: 0.5, hit: 0.46, hitY: 0 },
-    gift: { color: 0xffd08a, glow: 0.38, glowSize: 1.02, hungScale: 0.98, hangRotY: 0.3, spin: 0.5, hit: 0.46, hitY: 0.03 },
+    star: { color: 0xffd178, glow: 0.5, glowSize: 1.32, hungScale: 1.34, hangRotY: -0.2, spin: 0.55, hit: 0.68, hitY: 0 },
+    flame: { color: 0xffae5e, glow: 0.5, glowSize: 1.32, hungScale: 0.96, hangRotY: 0, spin: 0.26, hit: 0.66, hitY: 0.02 },
+    heart: { color: 0xff7b70, glow: 0.46, glowSize: 1.24, hungScale: 1.0, hangRotY: 0, spin: 0.44, hit: 0.68, hitY: 0 },
+    key: { color: 0xffdd98, glow: 0.44, glowSize: 1.14, hungScale: 1.02, hangRotY: 0.28, spin: 0.5, hit: 0.66, hitY: -0.02 },
+    bell: { color: 0xffd074, glow: 0.44, glowSize: 1.2, hungScale: 0.94, hangRotY: 0.1, spin: 0.42, hit: 0.66, hitY: 0 },
+    snowflake: { color: 0xcfeff2, glow: 0.52, glowSize: 1.36, hungScale: 1.04, hangRotY: 0.08, spin: 0.5, hit: 0.68, hitY: 0 },
+    gift: { color: 0xffd08a, glow: 0.48, glowSize: 1.26, hungScale: 0.98, hangRotY: 0.3, spin: 0.5, hit: 0.68, hitY: 0.03 },
   };
 
   const starMetal = new THREE.MeshStandardMaterial({
@@ -1517,6 +1517,7 @@ export function createWorld(canvas, handlers = {}) {
   });
   const burstPoints = new THREE.Points(burstGeo, burstMat);
   burstPoints.frustumCulled = false;
+  burstPoints.visible = false;
   burstPoints.renderOrder = 9;
   orbit.add(burstPoints);
   const burstParticles = [];
@@ -1531,6 +1532,7 @@ export function createWorld(canvas, handlers = {}) {
       const idx = burstCursor % BURST_COUNT;
       burstCursor += 1;
       const s = burstParticles[idx];
+      burstPoints.visible = true;
       const theta = Math.random() * TAU;
       const phi = Math.acos(2 * Math.random() - 1);
       const speed = (0.55 + Math.random() * 1.45) * power;
@@ -1552,6 +1554,7 @@ export function createWorld(canvas, handlers = {}) {
   }
 
   function updateBursts(dt) {
+    let any = false;
     for (let i = 0; i < BURST_COUNT; i += 1) {
       const s = burstParticles[i];
       if (!s.active) {
@@ -1583,10 +1586,13 @@ export function createWorld(canvas, handlers = {}) {
       burstPositions[i * 3] = s.x;
       burstPositions[i * 3 + 1] = s.y;
       burstPositions[i * 3 + 2] = s.z;
+      any = true;
       burstColors[i * 3] = s.r * fade;
       burstColors[i * 3 + 1] = s.g * fade;
       burstColors[i * 3 + 2] = s.b * fade;
     }
+    burstPoints.visible = any;
+    if (!any) return;
     burstGeo.attributes.position.needsUpdate = true;
     burstGeo.attributes.color.needsUpdate = true;
   }
@@ -1950,16 +1956,22 @@ export function createWorld(canvas, handlers = {}) {
     fl.inner.scale.set(0.56, 0.56 * s, 0.56);
   }
 
+  let itemFlying = false;
+
   function updateItems(dt, t) {
+    let flyingNow = false;
     ITEM_IDS.forEach((id) => {
       const it = items[id];
       const m = it.meta;
       if (it.state === 'idle') {
-        it.root.position.set(it.base.x, it.base.y + Math.sin(t * 1.55 + it.phase) * 0.042, it.base.z);
+        it.root.position.set(it.base.x, it.base.y + Math.sin(t * 1.55 + it.phase) * 0.06, it.base.z);
         it.root.rotation.set(0, it.phase + t * m.spin, Math.sin(t * 1.1 + it.phase) * 0.07);
-        it.scale = damp(it.scale, it.hovered ? 1.12 : 1, 9, dt);
+        it.scale = damp(it.scale, 1.08 * (it.hovered ? 1.12 : 1), 9, dt);
         it.root.scale.setScalar(it.scale);
-        it.glow.material.opacity = m.glow * (0.78 + 0.22 * Math.sin(t * 2.3 + it.phase)) * (it.hovered ? 1.25 : 1);
+        const pulse = 0.5 + 0.5 * Math.sin(t * 2.6 + it.phase);
+        it.glow.material.opacity = m.glow * (0.72 + 0.4 * pulse) * (it.hovered ? 1.25 : 1);
+        const gs = m.glowSize * (1 + 0.2 * pulse);
+        it.glow.scale.set(gs, gs, 1);
         if (id === 'flame') updateFlame(t);
       } else if (it.state === 'hung') {
         const sway = Math.sin(t * 1.25 + it.phase);
@@ -1973,8 +1985,10 @@ export function createWorld(canvas, handlers = {}) {
         it.scale = damp(it.scale, m.hungScale, 7, dt);
         it.root.scale.setScalar(it.scale);
         it.glow.material.opacity = m.glow * 0.92 * (0.9 + 0.1 * Math.sin(t * 2.8 + it.phase)) + (mode === 'finale' ? 0.06 : 0);
+        it.glow.scale.set(m.glowSize, m.glowSize, 1);
         if (id === 'flame') updateFlame(t);
       } else if (it.state === 'flying' && it.flight) {
+        flyingNow = true;
         const f = it.flight;
         f.t += dt;
         const u = clamp(f.t / f.dur, 0, 1);
@@ -1992,6 +2006,7 @@ export function createWorld(canvas, handlers = {}) {
         );
         it.root.scale.setScalar(lerp(f.startScale, m.hungScale, e) * (1 + Math.sin(u * Math.PI) * 0.16));
         it.glow.material.opacity = m.glow + Math.sin(u * Math.PI) * 0.22;
+        it.glow.scale.set(m.glowSize, m.glowSize, 1);
         if (id === 'flame') updateFlame(t);
         if (u >= 1) {
           it.state = 'hung';
@@ -2010,6 +2025,7 @@ export function createWorld(canvas, handlers = {}) {
         }
       }
     });
+    itemFlying = flyingNow;
   }
 
   const treeColorScratch = new THREE.Color();
@@ -2165,21 +2181,22 @@ export function createWorld(canvas, handlers = {}) {
     const dt = Math.min(rawDt, 0.05);
     elapsed += dt;
     frameIndex += 1;
-    if ((frameIndex & 1) === 0) renderer.shadowMap.needsUpdate = true;
+    if ((frameIndex & 3) === 0 || itemFlying) renderer.shadowMap.needsUpdate = true;
     updateOrbit(dt);
     updateView(dt);
     updateItems(dt, elapsed);
     updateScene(dt, elapsed);
     updateBursts(dt);
-    renderer.render(scene, camera);
+    const occluded = mode === 'finale' || (noteOpen && coarse);
+    if (!(occluded && (frameIndex & 1) === 1)) renderer.render(scene, camera);
     perfAccum += rawDt;
     perfFrames += 1;
     if (perfFrames >= 70) {
       const avg = perfAccum / perfFrames;
       perfAccum = 0;
       perfFrames = 0;
-      if (avg > 0.029 && qualitySteps < 2 && pixelCap > 1.01) {
-        pixelCap = Math.max(1, pixelCap - 0.35);
+      if (avg > 0.027 && qualitySteps < 3 && pixelCap > 0.86) {
+        pixelCap = Math.max(0.85, pixelCap - 0.22);
         qualitySteps += 1;
         onResize();
       }
