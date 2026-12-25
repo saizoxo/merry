@@ -582,7 +582,7 @@ function toggleSong() {
   }
 }
 
-const SONG_SWIPES = ['left', 'left', 'left', 'left', 'left', 'left', 'left', 'down', 'down', 'down', 'left', 'left', 'up', 'right', 'right', 'up', 'up'];
+const SONG_SWIPES = ['left', 'left', 'down', 'down', 'down', 'left', 'left', 'up', 'right', 'right', 'up', 'up'];
 const swipe = { id: null, pts: [], lastX: 0, lastY: 0, step: 0, lastAt: 0 };
 
 function detachSwipe() {
