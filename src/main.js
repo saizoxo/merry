@@ -582,7 +582,7 @@ function toggleSong() {
   }
 }
 
-const SONG_SWIPES = ['left', 'left', 'left', 'down', 'down', 'left', 'up', 'right', 'right', 'up', 'up'];
+const SONG_SWIPES = ['left', 'left', 'left', 'left', 'left', 'left', 'left', 'down', 'down', 'down', 'left', 'left', 'up', 'right', 'right', 'up', 'up'];
 const swipe = { id: null, pts: [], lastX: 0, lastY: 0, step: 0, lastAt: 0 };
 
 function detachSwipe() {
@@ -630,7 +630,7 @@ function onSwipeUp(e) {
   const dir = swipeDirection(pts);
   if (!dir) return;
   const now = performance.now();
-  if (now - swipe.lastAt > 3600) swipe.step = 0;
+  if (now - swipe.lastAt > 4000) swipe.step = 0;
   swipe.lastAt = now;
   if (dir === SONG_SWIPES[swipe.step]) {
     swipe.step += 1;
