@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { MusicBox } from './music.js';
 import { createWorld } from './world.js';
 import { makePostcard } from './postcard.js';
-import { isHeartStroke } from './heart.js';
+import { swipeDirection } from './swipe.js';
 import songUrl from './assets/two.mp3';
 
 const STORAGE_KEY = 'a-little-christmas:v1';
@@ -555,7 +555,7 @@ function toggleSong() {
     song.preload = 'auto';
     song.addEventListener('ended', () => {
       safely(() => music.setHoldDuck(false, 1.2));
-      notifySong('our song finished. draw the heart again whenever you like.');
+      notifySong('our song finished. the swipes bring it back whenever you like.');
     });
   }
   if (song.paused) {
@@ -570,7 +570,7 @@ function toggleSong() {
     if (started && typeof started.then === 'function') {
       started.then(() => {
         safely(() => music.setHoldDuck(true, 0.3));
-        notifySong('our song. draw the heart again to pause it.');
+        notifySong('our song. repeat the swipes to pause it.');
       }).catch(() => {
         notifySong('couldn’t play our song here.', true);
       });
@@ -582,54 +582,70 @@ function toggleSong() {
   }
 }
 
-const heartStroke = { id: null, pts: [], lastX: 0, lastY: 0 };
+const SONG_SWIPES = ['left', 'left', 'left', 'down', 'down', 'left', 'up', 'right', 'right', 'up', 'up'];
+const swipe = { id: null, pts: [], lastX: 0, lastY: 0, step: 0, lastAt: 0 };
 
-function detachHeartStroke() {
-  window.removeEventListener('pointermove', onHeartMove);
-  window.removeEventListener('pointerup', onHeartUp);
-  window.removeEventListener('pointercancel', onHeartCancel);
-  heartStroke.id = null;
-  heartStroke.pts = [];
+function detachSwipe() {
+  window.removeEventListener('pointermove', onSwipeMove);
+  window.removeEventListener('pointerup', onSwipeUp);
+  window.removeEventListener('pointercancel', onSwipeCancel);
+  swipe.id = null;
+  swipe.pts = [];
 }
 
-function onHeartDown(e) {
-  if (!e.isPrimary || heartStroke.id !== null) return;
+function onSwipeDown(e) {
+  if (!e.isPrimary || swipe.id !== null) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (current || letter.open || hangLock || pendingFinale) return;
   if (!body.classList.contains('mode-landing') && !body.classList.contains('mode-explore')) return;
-  heartStroke.id = e.pointerId;
-  heartStroke.pts = [[e.clientX, e.clientY]];
-  heartStroke.lastX = e.clientX;
-  heartStroke.lastY = e.clientY;
-  window.addEventListener('pointermove', onHeartMove, { passive: true });
-  window.addEventListener('pointerup', onHeartUp);
-  window.addEventListener('pointercancel', onHeartCancel);
+  swipe.id = e.pointerId;
+  swipe.pts = [[e.clientX, e.clientY]];
+  swipe.lastX = e.clientX;
+  swipe.lastY = e.clientY;
+  window.addEventListener('pointermove', onSwipeMove, { passive: true });
+  window.addEventListener('pointerup', onSwipeUp);
+  window.addEventListener('pointercancel', onSwipeCancel);
 }
 
-function onHeartMove(e) {
-  if (e.pointerId !== heartStroke.id) return;
-  const gap = Math.hypot(e.clientX - heartStroke.lastX, e.clientY - heartStroke.lastY);
-  if (gap < 8) return;
-  if (heartStroke.pts.length >= 420) {
-    detachHeartStroke();
+function onSwipeMove(e) {
+  if (e.pointerId !== swipe.id) return;
+  const gap = Math.hypot(e.clientX - swipe.lastX, e.clientY - swipe.lastY);
+  if (gap < 6) return;
+  if (swipe.pts.length >= 64) {
+    swipe.lastX = e.clientX;
+    swipe.lastY = e.clientY;
     return;
   }
-  heartStroke.lastX = e.clientX;
-  heartStroke.lastY = e.clientY;
-  heartStroke.pts.push([e.clientX, e.clientY]);
+  swipe.lastX = e.clientX;
+  swipe.lastY = e.clientY;
+  swipe.pts.push([e.clientX, e.clientY]);
 }
 
-function onHeartUp(e) {
-  if (e.pointerId !== heartStroke.id) return;
-  const pts = heartStroke.pts.slice();
-  detachHeartStroke();
+function onSwipeUp(e) {
+  if (e.pointerId !== swipe.id) return;
+  const pts = swipe.pts.slice();
   const last = pts[pts.length - 1];
-  if (Math.hypot(e.clientX - last[0], e.clientY - last[1]) > 4) pts.push([e.clientX, e.clientY]);
-  if (isHeartStroke(pts)) toggleSong();
+  if (Math.hypot(e.clientX - last[0], e.clientY - last[1]) > 0.5) pts.push([e.clientX, e.clientY]);
+  detachSwipe();
+  const dir = swipeDirection(pts);
+  if (!dir) return;
+  const now = performance.now();
+  if (now - swipe.lastAt > 3600) swipe.step = 0;
+  swipe.lastAt = now;
+  if (dir === SONG_SWIPES[swipe.step]) {
+    swipe.step += 1;
+    if (swipe.step >= SONG_SWIPES.length) {
+      swipe.step = 0;
+      swipe.lastAt = 0;
+      toggleSong();
+    }
+  } else {
+    swipe.step = dir === SONG_SWIPES[0] ? 1 : 0;
+  }
 }
 
-function onHeartCancel(e) {
-  if (e.pointerId === heartStroke.id) detachHeartStroke();
+function onSwipeCancel(e) {
+  if (e.pointerId === swipe.id) detachSwipe();
 }
 
 async function enableMotionShake() {
@@ -770,7 +786,7 @@ tagAction.addEventListener('click', hangCurrent);
 soundToggle.addEventListener('click', toggleSound);
 shakeBtn.addEventListener('click', shakeWorld);
 hideAgainBtn.addEventListener('click', hideGiftsAgain);
-canvas.addEventListener('pointerdown', onHeartDown);
+canvas.addEventListener('pointerdown', onSwipeDown);
 readLetterBtn.addEventListener('click', () => {
   if (!allHung() || pendingFinale || hangLock || letter.open) return;
   openFinale(false);
