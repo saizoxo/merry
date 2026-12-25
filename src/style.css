@@ -2110,6 +2110,142 @@ body.no-webgl .drag-note {
   }
 }
 
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-down {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.topbar {
+  animation: fade-down 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.intro__title > span:nth-of-type(1) {
+  animation: rise-in 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) 0.06s both;
+}
+
+.intro__title > span:nth-of-type(2) {
+  animation: rise-in 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) 0.18s both;
+}
+
+.intro__title > em {
+  animation: rise-in 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) 0.32s both;
+}
+
+.intro__sub {
+  animation: fade-up 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s both;
+}
+
+.intro__actions {
+  animation: fade-up 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) 0.64s both;
+}
+
+.tag.is-visible .tag__string {
+  animation: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.tag.is-visible .tag__head {
+  animation: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.07s both;
+}
+
+.tag.is-visible .tag__text {
+  animation: fade-up 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.14s both;
+}
+
+.tag.is-visible .tag__action {
+  animation: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.22s both;
+}
+
+.tag.is-visible .tag__close {
+  animation: fade-in 0.4s ease 0.18s both;
+}
+
+.letter[open] .letter__kicker {
+  animation: fade-up 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.16s both;
+}
+
+.letter[open] .letter__title {
+  animation: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.24s both;
+}
+
+.letter[open] .letter__body p {
+  animation: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.letter[open] .letter__body p:nth-child(1) {
+  animation-delay: 0.32s;
+}
+
+.letter[open] .letter__body p:nth-child(2) {
+  animation-delay: 0.4s;
+}
+
+.letter[open] .letter__body p:nth-child(3) {
+  animation-delay: 0.48s;
+}
+
+.letter[open] .letter__body p:nth-child(4) {
+  animation-delay: 0.56s;
+}
+
+.letter[open] .letter__sign {
+  animation: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.66s both;
+}
+
+.letter[open] .letter__ps {
+  animation: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.76s both;
+}
+
+.letter[open] .letter__actions {
+  animation: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.86s both;
+}
+
+.btn .btn__icon svg {
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.btn:hover .btn__icon svg {
+  transform: translateX(3px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2127,6 +2263,7 @@ body.no-webgl .drag-note {
   }
 
   .btn:hover,
+  .btn:hover .btn__icon svg,
   .trinket:hover .trinket__disc {
     transform: none;
   }
