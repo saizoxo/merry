@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const TAU = Math.PI * 2;
 const FOV = 30;
@@ -24,6 +25,48 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+function mergeRigidMeshes(container, skip) {
+  container.updateWorldMatrix(true, true);
+  const toLocal = new THREE.Matrix4().copy(container.matrixWorld).invert();
+  const buckets = new Map();
+  const visit = (node) => {
+    if (skip && skip.has(node)) return;
+    if (node !== container && node.isMesh && !node.isInstancedMesh) {
+      const material = node.material;
+      if (!material || Array.isArray(material) || node.userData.dynamic) return;
+      const attrs = Object.keys(node.geometry.attributes).sort().join(',');
+      const key = `${material.uuid}|${node.castShadow ? 1 : 0}${node.receiveShadow ? 1 : 0}|${node.renderOrder}|${attrs}`;
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = { material, cast: node.castShadow, receive: node.receiveShadow, order: node.renderOrder, meshes: [] };
+        buckets.set(key, bucket);
+      }
+      bucket.meshes.push(node);
+      return;
+    }
+    for (let i = 0; i < node.children.length; i += 1) visit(node.children[i]);
+  };
+  visit(container);
+  buckets.forEach((bucket) => {
+    if (bucket.meshes.length < 2) return;
+    const parts = bucket.meshes.map((mesh) => {
+      const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      if (geo.groups.length) geo.clearGroups();
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toLocal, mesh.matrixWorld));
+      return geo;
+    });
+    const merged = mergeGeometries(parts, false);
+    parts.forEach((geo) => geo.dispose());
+    if (!merged) return;
+    const mesh = new THREE.Mesh(merged, bucket.material);
+    mesh.castShadow = bucket.cast;
+    mesh.receiveShadow = bucket.receive;
+    mesh.renderOrder = bucket.order;
+    bucket.meshes.forEach((old) => old.removeFromParent());
+    container.add(mesh);
+  });
+}
 
 function groundHeight(x, z) {
   const r = Math.hypot(x, z);
@@ -154,6 +197,8 @@ function drawPlaque(canvas) {
 export function createWorld(canvas, handlers = {}) {
   const onPick = handlers.onPick || (() => {});
   const onHover = handlers.onHover || (() => {});
+  const onWind = handlers.onWind || (() => {});
+  const onWhoosh = handlers.onWhoosh || (() => {});
 
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({
@@ -168,9 +213,7 @@ export function createWorld(canvas, handlers = {}) {
   renderer.toneMappingExposure = 1.1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
-  let pixelCap = coarse ? 1.5 : 1.35;
+  const pixelCap = coarse ? 1.5 : 1.35;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelCap));
 
   const scene = new THREE.Scene();
@@ -1391,6 +1434,11 @@ export function createWorld(canvas, handlers = {}) {
     };
   });
 
+  mergeRigidMeshes(foxHead);
+  mergeRigidMeshes(foxTail);
+  ITEM_IDS.forEach((id) => mergeRigidMeshes(items[id].root));
+  mergeRigidMeshes(orbit, new Set([...ITEM_IDS.map((id) => items[id].root), foxHead, foxTail, glassShell, glassRim]));
+
   const snowCount = coarse ? 340 : 600;
   const snowPositions = new Float32Array(snowCount * 3);
   const snowMin = new Float32Array(snowCount);
@@ -1437,12 +1485,18 @@ export function createWorld(canvas, handlers = {}) {
     uniforms: {
       uTime: { value: 0 },
       uSwirl: { value: 0.1 },
+      uShakeAge: { value: 10 },
+      uShakeAmp: { value: 1 },
+      uSwirlTurn: { value: 0 },
       uPixelRatio: { value: renderer.getPixelRatio() },
     },
     vertexShader: `
       uniform float uTime;
       uniform float uSwirl;
       uniform float uPixelRatio;
+      uniform float uShakeAge;
+      uniform float uShakeAmp;
+      uniform float uSwirlTurn;
       attribute float aMin;
       attribute float aMax;
       attribute float aPhase;
@@ -1452,13 +1506,29 @@ export function createWorld(canvas, handlers = {}) {
       varying float vAlpha;
       void main() {
         float span = max(0.4, aMax - aMin);
-        float fallen = mod((aMax - position.y) + uTime * aSpeed + uSwirl * (0.5 + aPhase * 0.12), span);
+        float r1 = clamp((aSize - 0.9) / 1.5, 0.0, 1.0);
+        float r2 = clamp((aAlpha - 0.4) / 0.55, 0.0, 1.0);
+        float age = max(0.0, uShakeAge - (0.02 + 0.1 * r2));
+        float riseDur = 0.34 + 0.22 * r2;
+        float fallDur = 1.15 + 0.95 * r1;
+        float peak = (1.05 + 3.25 * r1) * uShakeAmp;
+        float up = clamp(age / riseDur, 0.0, 1.0);
+        float rise = peak * (1.0 - (1.0 - up) * (1.0 - up));
+        float down = clamp((age - riseDur - 0.12 - 0.34 * r2) / fallDur, 0.0, 1.0);
+        float fall = peak * (0.72 * down * down + 0.28 * down * down * down);
+        float lift = rise - fall;
+        float liftN = clamp(lift / max(peak, 0.001), 0.0, 1.0);
+        float fallen = mod((aMax - position.y) + uTime * aSpeed + uSwirl * (0.5 + aPhase * 0.12) - lift, span);
         vec3 p = position;
         p.y = aMax - fallen;
         p.x += sin(uTime * 0.62 + aPhase) * 0.11 + sin(uTime * 0.3 + aPhase * 2.1) * 0.05;
         p.x += sin(uTime * 3.2 + aPhase * 3.0) * uSwirl * 0.38;
         p.z += cos(uTime * 0.54 + aPhase * 1.3) * 0.09;
         p.z += cos(uTime * 2.8 + aPhase * 2.2) * uSwirl * 0.38;
+        float turn = uSwirlTurn * liftN;
+        float ct = cos(turn);
+        float st = sin(turn);
+        p.xz = vec2(p.x * ct - p.z * st, p.x * st + p.z * ct);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = aSize * uPixelRatio * (128.0 / max(10.0, -mv.z));
@@ -1608,8 +1678,15 @@ export function createWorld(canvas, handlers = {}) {
   let dragging = false;
   let yaw = 0;
   let yawVel = 0;
+  let autoSpin = 0;
   let lastInteract = performance.now();
+  let windClock = 0;
+  let sentWind = 0;
+  let lastWhoosh = 0;
   let shakeEnergy = 0;
+  let swirlEnergy = 0;
+  let swirlTurn = 0;
+  let shakeAge = 10;
   let treeFlash = 0;
   let celebrateLeft = 0;
   let celebrateClock = 0;
@@ -1709,6 +1786,7 @@ export function createWorld(canvas, handlers = {}) {
     clearHover();
     pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastT: performance.now(), startT: performance.now() };
     dragging = false;
+    autoSpin = 0;
     yawVel = 0;
     lastInteract = performance.now();
     try {
@@ -1738,7 +1816,7 @@ export function createWorld(canvas, handlers = {}) {
       }
       return;
     }
-    if (mode === 'explore' && !noteOpen && e.pointerType !== 'touch') {
+    if (e.target === canvas && mode === 'explore' && !noteOpen && e.pointerType !== 'touch') {
       updateHover(pickItem(e.clientX, e.clientY), e.clientX, e.clientY);
     }
   }
@@ -1768,6 +1846,10 @@ export function createWorld(canvas, handlers = {}) {
       }
     }
     if (!wasDragging) yawVel = 0;
+    if (wasDragging && Math.abs(yawVel) > 1.05) {
+      lastWhoosh = performance.now();
+      onWhoosh(clamp(Math.abs(yawVel) / 4.2, 0.3, 1));
+    }
     lastInteract = performance.now();
     syncCursor();
   }
@@ -1780,15 +1862,25 @@ export function createWorld(canvas, handlers = {}) {
     endPointer(e, false);
   }
 
-  function onPointerLeave() {
-    if (!pointer) clearHover();
+  function onPointerLeave(e) {
+    if (!pointer && e.target === canvas) clearHover();
+  }
+
+  function onWindowBlur() {
+    if (!pointer) return;
+    pointer = null;
+    dragging = false;
+    yawVel = 0;
+    lastInteract = performance.now();
+    syncCursor();
   }
 
   canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', onPointerCancel);
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerCancel);
   canvas.addEventListener('pointerleave', onPointerLeave);
+  window.addEventListener('blur', onWindowBlur);
 
   function onResize() {
     const w = window.innerWidth;
@@ -1804,13 +1896,15 @@ export function createWorld(canvas, handlers = {}) {
 
   function setMode(next) {
     mode = next;
+    autoSpin = 0;
     if (mode !== 'explore') {
       pointer = null;
       dragging = false;
       yawVel = 0;
       clearHover();
+    } else {
+      lastInteract = performance.now() - 600;
     }
-    if (mode === 'explore') lastInteract = performance.now();
     refreshTarget(false);
     syncCursor();
   }
@@ -1892,6 +1986,9 @@ export function createWorld(canvas, handlers = {}) {
 
   function triggerShake() {
     shakeEnergy = 1;
+    swirlEnergy = 1;
+    shakeAge = 0;
+    swirlTurn = (Math.random() < 0.5 ? -1 : 1) * (1.55 + Math.random() * 0.75);
     lastInteract = performance.now();
   }
 
@@ -1910,25 +2007,49 @@ export function createWorld(canvas, handlers = {}) {
 
   function updateOrbit(dt) {
     const now = performance.now();
+    const prevYaw = yaw;
     if (mode === 'landing') {
       yaw += dt * 0.065 * motionScale;
       yawVel = 0;
+      autoSpin = 0;
     } else if (mode === 'finale') {
       const hero = -0.12 + Math.round((yaw + 0.12) / TAU) * TAU;
       yaw += (hero - yaw) * (1 - Math.exp(-1.5 * dt * Math.max(0.65, motionScale)));
       yawVel = 0;
+      autoSpin = 0;
     } else if (!dragging) {
-      if (Math.abs(yawVel) > 0.0005 && !noteOpen) {
-        yaw += yawVel * dt;
-        yawVel *= Math.exp(-2.3 * dt);
+      let step = 0;
+      if (!noteOpen && Math.abs(yawVel) > 0.0005) {
+        step += yawVel * dt;
+        yawVel *= Math.exp(-2.6 * dt);
+        if (Math.abs(yawVel) < 0.015) yawVel = 0;
       } else {
         yawVel = 0;
       }
-      if (!noteOpen && !reduced && now - lastInteract > 5200) {
-        yaw += dt * 0.062;
-      }
+      const wantAuto = !noteOpen && !reduced && now - lastInteract > 750 ? 1 : 0;
+      autoSpin = damp(autoSpin, wantAuto, wantAuto ? 1.7 : 7, dt);
+      if (autoSpin > 0.0005) step += dt * 0.062 * autoSpin;
+      yaw += step;
+    } else {
+      autoSpin = 0;
     }
     orbit.rotation.y = yaw;
+
+    const spin = dt > 0.0001 ? (yaw - prevYaw) / dt : 0;
+    windClock += dt;
+    if (windClock >= 0.06) {
+      windClock = 0;
+      const raw = mode === 'explore' && !noteOpen ? clamp(Math.abs(spin) / 3, 0, 1) : 0;
+      const level = raw < 0.03 ? 0 : raw;
+      if (Math.abs(level - sentWind) > 0.025 || (level === 0 && sentWind !== 0)) {
+        sentWind = level;
+        onWind(level, spin >= 0 ? 1 : -1);
+      }
+      if (level > 0.3 && Math.abs(spin) > 1.2 && now - lastWhoosh > 620) {
+        lastWhoosh = now;
+        onWhoosh(clamp(level * 1.1, 0.3, 1));
+      }
+    }
   }
 
   function updateView(dt) {
@@ -1937,6 +2058,7 @@ export function createWorld(canvas, handlers = {}) {
     view.x = damp(view.x, target.x, rate, dt);
     view.y = damp(view.y, target.y, rate, dt);
     shakeEnergy *= Math.exp(-2.3 * dt);
+    swirlEnergy *= Math.exp(-0.85 * dt);
     treeFlash *= Math.exp(-1.7 * dt);
     root.position.x = view.x + Math.sin(elapsed * 32) * 0.035 * shakeEnergy * motionScale;
     root.position.y = view.y + Math.cos(elapsed * 28) * 0.028 * shakeEnergy * motionScale;
@@ -1956,10 +2078,7 @@ export function createWorld(canvas, handlers = {}) {
     fl.inner.scale.set(0.56, 0.56 * s, 0.56);
   }
 
-  let itemFlying = false;
-
   function updateItems(dt, t) {
-    let flyingNow = false;
     ITEM_IDS.forEach((id) => {
       const it = items[id];
       const m = it.meta;
@@ -1988,7 +2107,6 @@ export function createWorld(canvas, handlers = {}) {
         it.glow.scale.set(m.glowSize, m.glowSize, 1);
         if (id === 'flame') updateFlame(t);
       } else if (it.state === 'flying' && it.flight) {
-        flyingNow = true;
         const f = it.flight;
         f.t += dt;
         const u = clamp(f.t / f.dur, 0, 1);
@@ -2025,7 +2143,6 @@ export function createWorld(canvas, handlers = {}) {
         }
       }
     });
-    itemFlying = flyingNow;
   }
 
   const treeColorScratch = new THREE.Color();
@@ -2066,9 +2183,13 @@ export function createWorld(canvas, handlers = {}) {
     foxHead.rotation.z = Math.sin(t * 0.9) * 0.025;
     foxHead.position.y = 0.56 + Math.sin(t * 1.2) * 0.007;
 
-    snowTime += dt * (reduced ? 0.42 : 1) * (1 + shakeEnergy * 2.2);
+    snowTime += dt * (reduced ? 0.42 : 1) * (1 + shakeEnergy * 1.2);
+    if (shakeAge < 10) shakeAge = Math.min(10, shakeAge + dt);
     snowMat.uniforms.uTime.value = snowTime;
-    snowMat.uniforms.uSwirl.value = 0.08 + shakeEnergy * 0.9;
+    snowMat.uniforms.uSwirl.value = 0.08 + swirlEnergy * 1.05;
+    snowMat.uniforms.uShakeAge.value = shakeAge;
+    snowMat.uniforms.uShakeAmp.value = motionScale;
+    snowMat.uniforms.uSwirlTurn.value = swirlTurn;
 
     for (let i = 0; i < smokePuffs.length; i += 1) {
       const p = smokePuffs[i];
@@ -2131,7 +2252,6 @@ export function createWorld(canvas, handlers = {}) {
         p.mat.opacity = 0.0001;
       });
       updateTreeColors(elapsed, 1, 0.3);
-      renderer.shadowMap.needsUpdate = true;
       renderer.clear();
       renderer.render(scene, camera);
       copy = document.createElement('canvas');
@@ -2161,53 +2281,33 @@ export function createWorld(canvas, handlers = {}) {
     cancelAnimationFrame(rafId);
     window.removeEventListener('resize', onResize);
     canvas.removeEventListener('pointerdown', onPointerDown);
-    canvas.removeEventListener('pointermove', onPointerMove);
-    canvas.removeEventListener('pointerup', onPointerUp);
-    canvas.removeEventListener('pointercancel', onPointerCancel);
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
     canvas.removeEventListener('pointerleave', onPointerLeave);
+    window.removeEventListener('blur', onWindowBlur);
     renderer.dispose();
   }
 
   const clock = new THREE.Clock();
   let rafId = 0;
-  let frameIndex = 0;
-  let perfAccum = 0;
-  let perfFrames = 0;
-  let qualitySteps = 0;
 
   function frame() {
     rafId = requestAnimationFrame(frame);
-    const rawDt = clock.getDelta();
-    const dt = Math.min(rawDt, 0.05);
+    const dt = Math.min(clock.getDelta(), 0.05);
     elapsed += dt;
-    frameIndex += 1;
-    if ((frameIndex & 3) === 0 || itemFlying) renderer.shadowMap.needsUpdate = true;
     updateOrbit(dt);
     updateView(dt);
     updateItems(dt, elapsed);
     updateScene(dt, elapsed);
     updateBursts(dt);
-    const occluded = mode === 'finale' || (noteOpen && coarse);
-    if (!(occluded && (frameIndex & 1) === 1)) renderer.render(scene, camera);
-    perfAccum += rawDt;
-    perfFrames += 1;
-    if (perfFrames >= 70) {
-      const avg = perfAccum / perfFrames;
-      perfAccum = 0;
-      perfFrames = 0;
-      if (avg > 0.027 && qualitySteps < 3 && pixelCap > 0.86) {
-        pixelCap = Math.max(0.85, pixelCap - 0.22);
-        qualitySteps += 1;
-        onResize();
-      }
-    }
+    renderer.render(scene, camera);
   }
 
   onResize();
   refreshTarget(true);
   updateView(0.016);
   updateScene(0.016, 0);
-  renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
   syncCursor();
   clock.start();

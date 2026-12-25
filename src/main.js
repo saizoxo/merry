@@ -7,6 +7,8 @@ import { icon } from './icons.js';
 import { MusicBox } from './music.js';
 import { createWorld } from './world.js';
 import { makePostcard } from './postcard.js';
+import { isHeartStroke } from './heart.js';
+import songUrl from './assets/two.mp3';
 
 const STORAGE_KEY = 'a-little-christmas:v1';
 const WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
@@ -43,6 +45,7 @@ const soundToggle = $('sound-toggle');
 const shakeBtn = $('shake');
 const postcardBtn = $('postcard');
 const postcardLabel = $('postcard-label');
+const hideAgainBtn = $('hide-again');
 
 const items = gift.items;
 const itemById = new Map(items.map((item) => [item.id, item]));
@@ -67,6 +70,15 @@ let toastTimer = 0;
 let shakeTimer = 0;
 let postcardBusy = false;
 let postcardTimer = 0;
+let hideConfirmTimer = 0;
+let song = null;
+let songToastAt = 0;
+let motionReady = false;
+let motionAsked = false;
+let lastAcc = null;
+let lastMotionAt = 0;
+let motionEnergy = 0;
+let lastSensorShake = 0;
 
 function loadState() {
   try {
@@ -210,6 +222,38 @@ function updateCompletionUi() {
   const complete = allHung();
   body.classList.toggle('is-complete', complete);
   $('guide').textContent = complete ? 'All seven wishes are on our tree now. Stay as long as you like, gudiya.' : gift.guide;
+  hideAgainBtn.hidden = state.hung.length === 0;
+}
+
+function resetHideConfirm() {
+  window.clearTimeout(hideConfirmTimer);
+  hideConfirmTimer = 0;
+  hideAgainBtn.classList.remove('is-confirming');
+  hideAgainBtn.textContent = 'Hide again';
+}
+
+function hideGiftsAgain() {
+  if (hangLock || pendingFinale || letter.open || !state.hung.length) return;
+  if (!hideAgainBtn.classList.contains('is-confirming')) {
+    hideAgainBtn.classList.add('is-confirming');
+    hideAgainBtn.textContent = 'Tap again to hide';
+    window.clearTimeout(hideConfirmTimer);
+    hideConfirmTimer = window.setTimeout(resetHideConfirm, 2800);
+    return;
+  }
+  resetHideConfirm();
+  if (current) closeTag({ restoreFocus: false });
+  state.hung = [];
+  saveState();
+  hideHint();
+  world?.setState({ hung: [] });
+  updateGarland();
+  updateCompletionUi();
+  showToast('the wishes are hidden again. happy hunting, gudiya.', false, 2600);
+  window.requestAnimationFrame(() => {
+    if (current || letter.open || body.classList.contains('mode-finale')) return;
+    (trinkets.get(ids[0]) || readLetterBtn).focus({ preventScroll: true });
+  });
 }
 
 function showToast(message, isError = false, duration = 2500) {
@@ -465,6 +509,7 @@ async function enableAudio() {
     if (soundPref && music.started) {
       music.setMuted(false);
       soundOn = true;
+      if (song && !song.paused) safely(() => music.setHoldDuck(true, 0.2));
     } else {
       music.setMuted(true);
       soundOn = false;
@@ -482,6 +527,10 @@ async function toggleSound() {
     soundPref = false;
     soundOn = false;
     music.setMuted(true);
+    if (song && !song.paused) {
+      song.pause();
+      safely(() => music.setHoldDuck(false, 0.8));
+    }
     updateSoundUi();
     return;
   }
@@ -489,9 +538,155 @@ async function toggleSound() {
   await enableAudio();
 }
 
+function notifySong(message, isError = false) {
+  const now = performance.now();
+  if (now - songToastAt < 400) return;
+  songToastAt = now;
+  showToast(message, isError, 3000);
+}
+
+function toggleSong() {
+  if (!soundPref) {
+    notifySong('sound is off. turn it on to hear our song.');
+    return;
+  }
+  if (!song) {
+    song = new Audio(songUrl);
+    song.preload = 'auto';
+    song.addEventListener('ended', () => {
+      safely(() => music.setHoldDuck(false, 1.2));
+      notifySong('our song finished. draw the heart again whenever you like.');
+    });
+  }
+  if (song.paused) {
+    if (song.ended) song.currentTime = 0;
+    let started;
+    try {
+      started = song.play();
+    } catch (error) {
+      notifySong('couldn’t play our song here.', true);
+      return;
+    }
+    if (started && typeof started.then === 'function') {
+      started.then(() => {
+        safely(() => music.setHoldDuck(true, 0.3));
+        notifySong('our song. draw the heart again to pause it.');
+      }).catch(() => {
+        notifySong('couldn’t play our song here.', true);
+      });
+    }
+  } else {
+    song.pause();
+    safely(() => music.setHoldDuck(false, 1));
+    notifySong('our song paused.');
+  }
+}
+
+const heartStroke = { id: null, pts: [], lastX: 0, lastY: 0 };
+
+function detachHeartStroke() {
+  window.removeEventListener('pointermove', onHeartMove);
+  window.removeEventListener('pointerup', onHeartUp);
+  window.removeEventListener('pointercancel', onHeartCancel);
+  heartStroke.id = null;
+  heartStroke.pts = [];
+}
+
+function onHeartDown(e) {
+  if (!e.isPrimary || heartStroke.id !== null) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (current || letter.open || hangLock || pendingFinale) return;
+  if (!body.classList.contains('mode-landing') && !body.classList.contains('mode-explore')) return;
+  heartStroke.id = e.pointerId;
+  heartStroke.pts = [[e.clientX, e.clientY]];
+  heartStroke.lastX = e.clientX;
+  heartStroke.lastY = e.clientY;
+  window.addEventListener('pointermove', onHeartMove, { passive: true });
+  window.addEventListener('pointerup', onHeartUp);
+  window.addEventListener('pointercancel', onHeartCancel);
+}
+
+function onHeartMove(e) {
+  if (e.pointerId !== heartStroke.id) return;
+  const gap = Math.hypot(e.clientX - heartStroke.lastX, e.clientY - heartStroke.lastY);
+  if (gap < 8) return;
+  if (heartStroke.pts.length >= 420) {
+    detachHeartStroke();
+    return;
+  }
+  heartStroke.lastX = e.clientX;
+  heartStroke.lastY = e.clientY;
+  heartStroke.pts.push([e.clientX, e.clientY]);
+}
+
+function onHeartUp(e) {
+  if (e.pointerId !== heartStroke.id) return;
+  const pts = heartStroke.pts.slice();
+  detachHeartStroke();
+  const last = pts[pts.length - 1];
+  if (Math.hypot(e.clientX - last[0], e.clientY - last[1]) > 4) pts.push([e.clientX, e.clientY]);
+  if (isHeartStroke(pts)) toggleSong();
+}
+
+function onHeartCancel(e) {
+  if (e.pointerId === heartStroke.id) detachHeartStroke();
+}
+
+async function enableMotionShake() {
+  if (motionReady || motionAsked) return;
+  if (typeof window.DeviceMotionEvent === 'undefined') return;
+  motionAsked = true;
+  try {
+    const Ctor = window.DeviceMotionEvent;
+    if (typeof Ctor.requestPermission === 'function') {
+      const answer = await Ctor.requestPermission();
+      if (answer !== 'granted') return;
+    }
+    window.addEventListener('devicemotion', onDeviceMotion, { passive: true });
+    motionReady = true;
+  } catch (error) {
+    motionAsked = false;
+  }
+}
+
+function onDeviceMotion(event) {
+  if (!entered || current || letter.open || hangLock || pendingFinale || document.hidden || !body.classList.contains('mode-explore')) {
+    lastAcc = null;
+    motionEnergy = 0;
+    return;
+  }
+  const now = performance.now();
+  const gap = lastMotionAt ? Math.min(60, Math.max(8, now - lastMotionAt)) : 16;
+  lastMotionAt = now;
+  const acc = event.accelerationIncludingGravity || event.acceleration;
+  let punch = 0;
+  if (acc && Number.isFinite(acc.x) && Number.isFinite(acc.y) && Number.isFinite(acc.z)) {
+    if (lastAcc) {
+      punch += Math.hypot(acc.x - lastAcc.x, acc.y - lastAcc.y, acc.z - lastAcc.z) / 14;
+    }
+    lastAcc = { x: acc.x, y: acc.y, z: acc.z };
+  } else {
+    lastAcc = null;
+  }
+  const rr = event.rotationRate;
+  if (rr) {
+    const a = Number.isFinite(rr.alpha) ? rr.alpha : 0;
+    const b = Number.isFinite(rr.beta) ? rr.beta : 0;
+    const g = Number.isFinite(rr.gamma) ? rr.gamma : 0;
+    punch += Math.hypot(a, b, g) / 520;
+  }
+  motionEnergy = motionEnergy * Math.exp(-gap / 320) + Math.max(0, punch - 0.34) * (gap / 16);
+  if (motionEnergy >= 7.5 && now - lastSensorShake > 1500) {
+    motionEnergy = 0;
+    lastSensorShake = now;
+    shakeWorld();
+  }
+}
+
 function enterWorld() {
   if (entered) return;
   entered = true;
+  enableMotionShake();
   body.classList.remove('mode-landing');
   body.classList.add('mode-explore');
   world?.setMode('explore');
@@ -503,6 +698,7 @@ function enterWorld() {
 }
 
 function shakeWorld() {
+  if (!entered || current || letter.open || hangLock || pendingFinale) return;
   world?.triggerShake();
   safely(() => music.shake());
   shakeBtn.classList.remove('is-shaking');
@@ -573,6 +769,8 @@ tagClose.addEventListener('click', () => closeTag());
 tagAction.addEventListener('click', hangCurrent);
 soundToggle.addEventListener('click', toggleSound);
 shakeBtn.addEventListener('click', shakeWorld);
+hideAgainBtn.addEventListener('click', hideGiftsAgain);
+canvas.addEventListener('pointerdown', onHeartDown);
 readLetterBtn.addEventListener('click', () => {
   if (!allHung() || pendingFinale || hangLock || letter.open) return;
   openFinale(false);
@@ -615,6 +813,8 @@ try {
       if (!hangLock && !pendingFinale) openTag(id, 'fresh');
     },
     onHover: handleHover,
+    onWind: (level, dir) => safely(() => music.setWind(level, dir)),
+    onWhoosh: (power) => safely(() => music.whoosh(power)),
   });
   world.setReducedMotion(reducedMotion);
   world.setState({ hung: state.hung });

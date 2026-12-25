@@ -183,7 +183,10 @@
         <div class="dock" id="dock">
           <div class="hint" id="hint" role="status" aria-live="polite"></div>
           <div class="garland" id="garland" role="group" aria-label="Seven wishes"></div>
-          <button class="btn btn--small btn--paper dock__letter" id="read-letter" type="button">Read the letter</button>
+          <div class="dock__row">
+            <button class="btn btn--small btn--paper dock__letter" id="read-letter" type="button">Read the letter</button>
+            <button class="btn btn--small dock__hide" id="hide-again" type="button" aria-label="Hide all seven wishes again" hidden>Hide again</button>
+          </div>
         </div>
 
         <div class="hover-tip" id="hover-tip" aria-hidden="true">a little something</div>

@@ -650,7 +650,8 @@ body.mode-explore .dock {
 }
 
 body.mode-explore .dock .garland,
-body.mode-explore .dock .dock__letter {
+body.mode-explore .dock .dock__letter,
+body.mode-explore .dock .dock__hide {
   pointer-events: auto;
 }
 
@@ -775,6 +776,46 @@ body.note-open .hover-tip {
 
 body.is-complete .dock__letter {
   display: inline-flex;
+}
+
+.dock__row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.dock__hide {
+  display: inline-flex;
+  min-height: 42px;
+  padding: 11px 16px;
+  border: 1px solid var(--line-light);
+  border-radius: 999px;
+  background: var(--glass-dark);
+  color: var(--cream);
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition: border-color 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+}
+
+.dock__hide[hidden] {
+  display: none;
+}
+
+.dock__hide:hover {
+  border-color: var(--gold-line);
+  background: var(--glass-dark-strong);
+  transform: none;
+}
+
+.dock__hide.is-confirming {
+  border-color: var(--gold-line);
+  background: var(--glass-dark-strong);
+  color: var(--gold-bright);
 }
 
 body.is-complete.mode-explore.mode-explore .dock {

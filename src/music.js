@@ -153,6 +153,8 @@ export class MusicBox {
     this.reverb = null;
     this.started = false;
     this.muted = true;
+    this.heldDuck = false;
+    this.wind = null;
     this.bar = 0;
     this.nextBarTime = 0;
     this.timer = null;
@@ -184,6 +186,7 @@ export class MusicBox {
     wet.connect(this.master);
 
     this.musicBus = ctx.createGain();
+    this.musicBus.gain.value = this.heldDuck ? 0.015 : 1;
     this.musicBus.connect(this.master);
     this.musicBus.connect(this.reverb);
 
@@ -193,6 +196,7 @@ export class MusicBox {
 
     this.wishBus = null;
     this.noiseBuffer = this.makeNoise(1.5);
+    this.wind = this.makeWind();
     this.started = true;
     this.bar = 0;
     this.nextBarTime = ctx.currentTime + 0.28;
@@ -253,6 +257,27 @@ export class MusicBox {
       data[i] = Math.random() * 2 - 1;
     }
     return buffer;
+  }
+
+  makeWind() {
+    const ctx = this.ctx;
+    const layer = (freq, q, offset) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      src.start(0, offset);
+      return { src, filter, gain };
+    };
+    return { body: layer(430, 0.75, 0.12), air: layer(1450, 1.15, 0.68) };
   }
 
   schedule() {
@@ -376,7 +401,61 @@ export class MusicBox {
     const now = this.ctx.currentTime;
     const busGain = this.musicBus.gain;
     busGain.cancelScheduledValues(now);
-    busGain.setTargetAtTime(on ? 0.015 : 1, now, Math.max(0.04, fade / 3));
+    busGain.setTargetAtTime(on || this.heldDuck ? 0.015 : 1, now, Math.max(0.04, fade / 3));
+  }
+
+  setHoldDuck(on, fade = 0.6) {
+    this.heldDuck = Boolean(on);
+    if (!this.ctx || !this.musicBus) return;
+    if (!this.heldDuck) {
+      this.setDuck(false, fade);
+      return;
+    }
+    const now = this.ctx.currentTime;
+    this.musicBus.gain.cancelScheduledValues(now);
+    this.musicBus.gain.setTargetAtTime(0.015, now, Math.max(0.04, fade / 3));
+  }
+
+  setWind(level, dir = 0) {
+    if (!this.started || !this.wind || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const v = Math.max(0, Math.min(1, Number(level) || 0));
+    const d = dir < 0 ? -1 : 1;
+    const set = (param, value, tau) => {
+      param.cancelScheduledValues(now);
+      param.setTargetAtTime(value, now, tau);
+    };
+    const body = this.wind.body;
+    const air = this.wind.air;
+    set(body.gain.gain, v * (0.012 + v * 0.1), 0.08);
+    set(body.filter.frequency, 340 + v * 640 + d * v * 70, 0.1);
+    set(air.gain.gain, Math.pow(v, 1.7) * 0.045, 0.07);
+    set(air.filter.frequency, 1150 + v * 1350 + d * v * 200, 0.09);
+  }
+
+  whoosh(power = 1) {
+    if (!this.started || !this.ctx || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime + 0.01;
+    const p = Math.max(0.15, Math.min(1, Number(power) || 0.5));
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 0.95;
+    band.frequency.setValueAtTime(460, now);
+    band.frequency.exponentialRampToValueAtTime(1250, now + 0.22);
+    band.frequency.exponentialRampToValueAtTime(540, now + 0.62);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.052 * p, now + 0.11);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.66);
+    src.connect(band);
+    band.connect(g);
+    g.connect(this.master);
+    src.start(now, 0.3);
+    src.stop(now + 0.7);
   }
 
   fadeWish() {
