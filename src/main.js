@@ -1,0 +1,629 @@
+import '@fontsource-variable/fraunces';
+import '@fontsource-variable/fraunces/wght-italic.css';
+import '@fontsource-variable/karla';
+import './style.css';
+import { gift } from './gift.js';
+import { icon } from './icons.js';
+import { MusicBox } from './music.js';
+import { createWorld } from './world.js';
+import { makePostcard } from './postcard.js';
+
+const STORAGE_KEY = 'a-little-christmas:v1';
+const WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+function safely(fn) {
+  try {
+    fn();
+  } catch {
+    return;
+  }
+}
+
+const canvas = $('stage');
+const body = document.body;
+const tag = $('tag');
+const tagClose = $('tag-close');
+const tagAction = $('tag-action');
+const tagActionLabel = $('tag-action-label');
+const tagActionIcon = $('tag-action-icon');
+const tagKicker = $('tag-kicker');
+const tagTitle = $('tag-title');
+const tagText = $('tag-text');
+const tagMark = $('tag-mark');
+const hintEl = $('hint');
+const hoverTip = $('hover-tip');
+const toastEl = $('toast');
+const garlandEl = $('garland');
+const letter = $('letter');
+const letterPaper = letter.querySelector('.letter__paper');
+const readLetterBtn = $('read-letter');
+const soundToggle = $('sound-toggle');
+const shakeBtn = $('shake');
+const postcardBtn = $('postcard');
+const postcardLabel = $('postcard-label');
+
+const items = gift.items;
+const itemById = new Map(items.map((item) => [item.id, item]));
+const indexById = new Map(items.map((item, i) => [item.id, i]));
+const ids = items.map((item) => item.id);
+const trinkets = new Map();
+const music = new MusicBox();
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+let state = loadState();
+let world = null;
+let entered = false;
+let current = null;
+let currentHint = null;
+let hangLock = false;
+let pendingFinale = false;
+let reducedMotion = motionQuery.matches;
+let soundOn = false;
+let soundPref = true;
+let soundBusy = false;
+let toastTimer = 0;
+let shakeTimer = 0;
+let postcardBusy = false;
+let postcardTimer = 0;
+
+function loadState() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { hung: [] };
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.hung) ? parsed.hung : [];
+    return { hung: ids.filter((id) => list.includes(id)) };
+  } catch (error) {
+    return { hung: [] };
+  }
+}
+
+function saveState() {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ hung: state.hung }));
+  } catch (error) {
+    return;
+  }
+}
+
+function isHung(id) {
+  return state.hung.includes(id);
+}
+
+function allHung() {
+  return ids.every((id) => state.hung.includes(id));
+}
+
+function nextUnhung(afterId) {
+  const start = ids.indexOf(afterId);
+  for (let k = 1; k <= ids.length; k += 1) {
+    const id = ids[(start + k) % ids.length];
+    if (!isHung(id)) return id;
+  }
+  return afterId;
+}
+
+function buildStatic() {
+  document.title = gift.brand;
+  $('brand-mark').innerHTML = icon('snowflake');
+  $('enter-icon').innerHTML = icon('arrow');
+  $('shake-icon').innerHTML = icon('shake');
+  tagClose.innerHTML = icon('close');
+  $('letter-close').innerHTML = icon('close');
+  tagMark.innerHTML = icon('star');
+
+  const title = $('intro-title');
+  const a = document.createElement('span');
+  const b = document.createElement('span');
+  const c = document.createElement('em');
+  a.textContent = gift.headline[0];
+  b.textContent = gift.headline[1];
+  c.textContent = gift.headlineEm;
+  title.replaceChildren(a, b, c);
+
+  $('intro-sub').textContent = gift.intro;
+  $('enter-label').textContent = gift.enter;
+  $('guide').textContent = gift.guide;
+  $('letter-kicker').textContent = gift.letterKicker;
+
+  const letterTitle = $('letter-title');
+  const em = document.createElement('em');
+  em.textContent = gift.letterTitleEm;
+  letterTitle.replaceChildren(document.createTextNode(gift.letterTitleTop), document.createElement('br'), em);
+
+  const letterBody = $('letter-body');
+  const paragraphs = gift.letter.map((text) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    return p;
+  });
+  letterBody.replaceChildren(...paragraphs);
+  $('letter-sign').textContent = gift.promise;
+  $('letter-ps').textContent = gift.signoff;
+  postcardLabel.textContent = 'Save the postcard';
+  $('postcard-icon').innerHTML = icon('save');
+}
+
+function buildAmbientSnow() {
+  const svg = $('ambient-snow');
+  const ns = 'http://www.w3.org/2000/svg';
+  const count = window.innerWidth <= 720 ? 18 : 28;
+  for (let i = 0; i < count; i += 1) {
+    const c = document.createElementNS(ns, 'circle');
+    const r = 0.9 + Math.random() * 2.1;
+    const dur = 18 + Math.random() * 22;
+    c.setAttribute('cx', String(Math.random() * 1440));
+    c.setAttribute('cy', String(Math.random() * 900));
+    c.setAttribute('r', r.toFixed(2));
+    c.style.setProperty('--o', (0.12 + Math.random() * 0.4).toFixed(2));
+    c.style.setProperty('--dur', `${dur.toFixed(1)}s`);
+    c.style.setProperty('--delay', `${(-Math.random() * dur).toFixed(1)}s`);
+    c.style.setProperty('--drift', `${((Math.random() * 2 - 1) * 80).toFixed(0)}px`);
+    c.style.setProperty('--fall', `${(980 + Math.random() * 280).toFixed(0)}px`);
+    svg.appendChild(c);
+  }
+}
+
+function buildGarland() {
+  items.forEach((item, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'trinket';
+    btn.dataset.id = item.id;
+    btn.style.setProperty('--trinket', item.color);
+    const disc = document.createElement('span');
+    disc.className = 'trinket__disc';
+    disc.setAttribute('aria-hidden', 'true');
+    disc.innerHTML = icon(item.id);
+    btn.appendChild(disc);
+    btn.addEventListener('click', () => onTrinket(item.id));
+    garlandEl.appendChild(btn);
+    trinkets.set(item.id, btn);
+  });
+  updateGarland();
+}
+
+function updateGarland(animateId = null) {
+  items.forEach((item, i) => {
+    const btn = trinkets.get(item.id);
+    if (!btn) return;
+    const found = isHung(item.id);
+    btn.classList.toggle('is-found', found);
+    btn.setAttribute(
+      'aria-label',
+      found
+        ? `${item.titleCap}, wish ${i + 1} of seven, on the tree. Open to read it again.`
+        : `Wish ${i + 1} of seven, ${item.title}. Not on the tree yet. Show a hint.`
+    );
+    if (animateId === item.id) {
+      btn.classList.remove('is-new');
+      void btn.offsetWidth;
+      btn.classList.add('is-new');
+      window.setTimeout(() => btn.classList.remove('is-new'), 800);
+    }
+  });
+}
+
+function updateCompletionUi() {
+  const complete = allHung();
+  body.classList.toggle('is-complete', complete);
+  $('guide').textContent = complete ? 'All seven wishes are on our tree now. Stay as long as you like, gudiya.' : gift.guide;
+}
+
+function showToast(message, isError = false, duration = 2500) {
+  window.clearTimeout(toastTimer);
+  toastEl.textContent = message;
+  toastEl.classList.toggle('is-error', isError);
+  toastEl.classList.add('is-visible');
+  toastTimer = window.setTimeout(() => {
+    toastEl.classList.remove('is-visible');
+  }, duration);
+}
+
+function hideHint() {
+  currentHint = null;
+  hintEl.classList.remove('is-visible');
+}
+
+function showHint(id) {
+  if (hangLock || pendingFinale || current) return;
+  if (currentHint === id) {
+    hideHint();
+    return;
+  }
+  const item = itemById.get(id);
+  if (!item) return;
+  currentHint = id;
+  const num = indexById.get(id) + 1;
+  const label = document.createElement('span');
+  label.textContent = `Wish ${num} of 7 · ${item.hint}`;
+  const openBtn = document.createElement('button');
+  openBtn.type = 'button';
+  openBtn.className = 'hint__open';
+  openBtn.textContent = 'Open it';
+  openBtn.setAttribute('aria-label', `Open wish ${num}: ${item.title}`);
+  openBtn.addEventListener('click', () => {
+    hideHint();
+    openTag(id, 'fresh');
+  });
+  hintEl.replaceChildren(label, openBtn);
+  hintEl.classList.add('is-visible');
+}
+
+function onTrinket(id) {
+  if (hangLock || pendingFinale || current || letter.open) return;
+  if (isHung(id)) {
+    hideHint();
+    openTag(id, 'read');
+    return;
+  }
+  showHint(id);
+}
+
+function hideHover() {
+  hoverTip.classList.remove('is-visible');
+}
+
+function handleHover(info) {
+  if (!info || !entered || current || pendingFinale || hangLock || letter.open) {
+    hideHover();
+    return;
+  }
+  const item = itemById.get(info.id);
+  if (!item) {
+    hideHover();
+    return;
+  }
+  hoverTip.textContent = item.title;
+  hoverTip.style.left = `${clamp(info.x, 72, window.innerWidth - 72).toFixed(0)}px`;
+  hoverTip.style.top = `${clamp(info.y, 74, window.innerHeight - 24).toFixed(0)}px`;
+  hoverTip.classList.add('is-visible');
+}
+
+function openTag(id, mode) {
+  if (!entered || current || hangLock || pendingFinale || letter.open) return;
+  const item = itemById.get(id);
+  if (!item) return;
+  const readOnly = mode === 'read' || isHung(id);
+  hideHint();
+  hideHover();
+  current = { id, mode: readOnly ? 'read' : 'fresh' };
+  safely(() => music.playWish(id));
+  const num = indexById.get(id) + 1;
+  tagKicker.textContent = readOnly ? `wish ${WORDS[num - 1]} of seven · on our tree` : `wish ${WORDS[num - 1]} of seven`;
+  tagTitle.textContent = item.title;
+  tagText.textContent = item.wish;
+  tagText.scrollTop = 0;
+  tagMark.style.setProperty('--mark-color', item.color);
+  tagMark.innerHTML = icon(item.id);
+  tagAction.hidden = readOnly;
+  tagAction.disabled = false;
+  tagActionLabel.textContent = 'Hang it on the tree';
+  tagActionIcon.innerHTML = icon('arrow');
+  tag.classList.add('is-visible');
+  tag.setAttribute('aria-hidden', 'false');
+  body.classList.add('note-open');
+  world?.setNoteOpen(true);
+  window.requestAnimationFrame(() => {
+    if (!current) return;
+    tagText.scrollTop = 0;
+    const focusEl = readOnly ? tagClose : tagAction;
+    focusEl.focus({ preventScroll: true });
+  });
+}
+
+function closeTag({ restoreFocus = true } = {}) {
+  if (!current) return;
+  const closedId = current.id;
+  current = null;
+  tag.classList.remove('is-visible');
+  tag.setAttribute('aria-hidden', 'true');
+  body.classList.remove('note-open');
+  world?.setNoteOpen(false);
+  hideHint();
+  if (restoreFocus) {
+    const targetEl = trinkets.get(closedId) || readLetterBtn;
+    window.requestAnimationFrame(() => {
+      if (current || !entered || letter.open || body.classList.contains('mode-finale')) return;
+      targetEl.focus({ preventScroll: true });
+    });
+  }
+}
+
+async function hangCurrent() {
+  if (!current || current.mode !== 'fresh' || hangLock || pendingFinale) return;
+  const { id } = current;
+  hangLock = true;
+  garlandEl.setAttribute('aria-busy', 'true');
+  tagAction.disabled = true;
+  tagActionLabel.textContent = 'Hanging it on the tree';
+  closeTag({ restoreFocus: false });
+
+  let ok = true;
+  if (world) {
+    try {
+      ok = await world.hangItem(id);
+    } catch (error) {
+      ok = false;
+    }
+  }
+
+  if (!ok) {
+    hangLock = false;
+    garlandEl.removeAttribute('aria-busy');
+    updateGarland();
+    showToast('couldn’t reach the tree. try once more.', true);
+    window.requestAnimationFrame(() => {
+      trinkets.get(id)?.focus({ preventScroll: true });
+    });
+    return;
+  }
+
+  if (!state.hung.includes(id)) state.hung.push(id);
+  state.hung = ids.filter((itemId) => state.hung.includes(itemId));
+  saveState();
+  const count = state.hung.length;
+  const finished = count === ids.length;
+  if (finished) pendingFinale = true;
+  safely(() => music.chime(count - 1));
+  updateGarland(id);
+  updateCompletionUi();
+  showToast(`wish ${WORDS[count - 1]} is on the tree.`, false, finished ? 1600 : 2300);
+
+  if (finished) {
+    window.setTimeout(() => {
+      if (!pendingFinale || letter.open) return;
+      pendingFinale = false;
+      hangLock = false;
+      garlandEl.removeAttribute('aria-busy');
+      openFinale(true);
+    }, 1000);
+    return;
+  }
+
+  hangLock = false;
+  garlandEl.removeAttribute('aria-busy');
+  const nextId = nextUnhung(id);
+  window.requestAnimationFrame(() => {
+    if (current || letter.open || body.classList.contains('mode-finale')) return;
+    (trinkets.get(nextId) || trinkets.get(id))?.focus({ preventScroll: true });
+  });
+}
+
+function showLetterDialog() {
+  if (letterPaper) letterPaper.scrollTop = 0;
+  if (typeof letter.showModal === 'function') {
+    try {
+      if (!letter.open) letter.showModal();
+    } catch (error) {
+      letter.setAttribute('open', '');
+    }
+  } else {
+    letter.setAttribute('open', '');
+  }
+}
+
+function closeLetter() {
+  if (typeof letter.close === 'function') {
+    try {
+      letter.close();
+      return;
+    } catch (error) {
+      letter.removeAttribute('open');
+    }
+  } else {
+    letter.removeAttribute('open');
+  }
+  onLetterClosed();
+}
+
+function openFinale(firstTime) {
+  hideHint();
+  hideHover();
+  if (current) closeTag({ restoreFocus: false });
+  body.classList.remove('mode-landing', 'mode-explore', 'note-open');
+  body.classList.add('mode-finale');
+  world?.setNoteOpen(false);
+  world?.setMode('finale');
+  if (firstTime) {
+    world?.celebrate();
+    safely(() => music.fanfare());
+  } else {
+    safely(() => music.chime(6));
+  }
+  showLetterDialog();
+}
+
+function onLetterClosed() {
+  if (!body.classList.contains('mode-finale')) return;
+  body.classList.remove('mode-finale');
+  body.classList.add('mode-explore');
+  world?.setMode('explore');
+  updateCompletionUi();
+  updateGarland();
+  window.requestAnimationFrame(() => {
+    if (body.classList.contains('is-complete') && !current && !letter.open) {
+      readLetterBtn.focus({ preventScroll: true });
+    }
+  });
+}
+
+function updateSoundUi() {
+  soundToggle.innerHTML = icon(soundOn ? 'soundOn' : 'soundOff');
+  soundToggle.classList.toggle('is-on', soundOn);
+  soundToggle.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+  soundToggle.setAttribute('aria-label', soundOn ? 'Turn sound off' : 'Turn sound on');
+}
+
+async function enableAudio() {
+  if (soundBusy) return soundOn;
+  soundBusy = true;
+  try {
+    await music.start();
+    if (soundPref && music.started) {
+      music.setMuted(false);
+      soundOn = true;
+    } else {
+      music.setMuted(true);
+      soundOn = false;
+    }
+  } catch (error) {
+    soundOn = false;
+  }
+  soundBusy = false;
+  updateSoundUi();
+  return soundOn;
+}
+
+async function toggleSound() {
+  if (soundOn) {
+    soundPref = false;
+    soundOn = false;
+    music.setMuted(true);
+    updateSoundUi();
+    return;
+  }
+  soundPref = true;
+  await enableAudio();
+}
+
+function enterWorld() {
+  if (entered) return;
+  entered = true;
+  body.classList.remove('mode-landing');
+  body.classList.add('mode-explore');
+  world?.setMode('explore');
+  if (soundPref && !soundOn) enableAudio();
+  window.requestAnimationFrame(() => {
+    const first = trinkets.get(ids[0]);
+    if (first && !current && !letter.open) first.focus({ preventScroll: true });
+  });
+}
+
+function shakeWorld() {
+  world?.triggerShake();
+  safely(() => music.shake());
+  shakeBtn.classList.remove('is-shaking');
+  void shakeBtn.offsetWidth;
+  shakeBtn.classList.add('is-shaking');
+  window.clearTimeout(shakeTimer);
+  shakeTimer = window.setTimeout(() => shakeBtn.classList.remove('is-shaking'), 800);
+}
+
+function setPostcardLabel(text) {
+  window.clearTimeout(postcardTimer);
+  postcardLabel.textContent = text;
+}
+
+async function savePostcard() {
+  if (postcardBusy) return;
+  postcardBusy = true;
+  postcardBtn.disabled = true;
+  setPostcardLabel('Making your postcard');
+  await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+  try {
+    let snap = null;
+    if (world) {
+      try {
+        snap = world.snapshot(760, 1000);
+      } catch (error) {
+        snap = null;
+      }
+    }
+    const canvasPostcard = await makePostcard(snap);
+    const blob = await new Promise((resolve) => canvasPostcard.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('empty postcard');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'a-little-christmas-postcard.png';
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 12000);
+    setPostcardLabel('Postcard saved');
+  } catch (error) {
+    setPostcardLabel('Couldn’t save it here. Try a new tab.');
+  } finally {
+    postcardBusy = false;
+    postcardBtn.disabled = false;
+    window.clearTimeout(postcardTimer);
+    postcardTimer = window.setTimeout(() => {
+      if (!postcardBusy) postcardLabel.textContent = 'Save the postcard';
+    }, 4200);
+  }
+}
+
+function onMotionChange(event) {
+  reducedMotion = event.matches;
+  world?.setReducedMotion(reducedMotion);
+}
+
+buildStatic();
+buildAmbientSnow();
+buildGarland();
+updateCompletionUi();
+updateSoundUi();
+
+$('enter').addEventListener('click', enterWorld);
+tagClose.addEventListener('click', () => closeTag());
+tagAction.addEventListener('click', hangCurrent);
+soundToggle.addEventListener('click', toggleSound);
+shakeBtn.addEventListener('click', shakeWorld);
+readLetterBtn.addEventListener('click', () => {
+  if (!allHung() || pendingFinale || hangLock || letter.open) return;
+  openFinale(false);
+});
+$('letter-close').addEventListener('click', closeLetter);
+$('wander').addEventListener('click', closeLetter);
+postcardBtn.addEventListener('click', savePostcard);
+letter.addEventListener('close', onLetterClosed);
+letter.addEventListener('click', (event) => {
+  if (event.target === letter) closeLetter();
+});
+canvas.addEventListener('pointerdown', hideHint);
+
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  if (letter.open) {
+    if (typeof letter.showModal !== 'function') {
+      event.preventDefault();
+      closeLetter();
+    }
+    return;
+  }
+  if (current) {
+    event.preventDefault();
+    closeTag();
+  } else if (currentHint) {
+    hideHint();
+  }
+});
+
+if (typeof motionQuery.addEventListener === 'function') {
+  motionQuery.addEventListener('change', onMotionChange);
+} else if (typeof motionQuery.addListener === 'function') {
+  motionQuery.addListener(onMotionChange);
+}
+
+try {
+  world = createWorld(canvas, {
+    onPick: (id) => {
+      if (!hangLock && !pendingFinale) openTag(id, 'fresh');
+    },
+    onHover: handleHover,
+  });
+  world.setReducedMotion(reducedMotion);
+  world.setState({ hung: state.hung });
+  window.requestAnimationFrame(() => {
+    body.classList.remove('is-loading');
+    body.classList.add('is-ready');
+  });
+} catch (error) {
+  world = null;
+  body.classList.remove('is-loading');
+  body.classList.add('no-webgl');
+}

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#071614" />
+    <meta name="description" content="Seven wishes for Shreya, hidden inside one little Christmas world." />
+    <title>A Little Christmas</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <noscript><style>.app, .backdrop { display: none !important; } html, body { height: auto !important; overflow: auto !important; }</style></noscript>
+  </head>
+  <body class="mode-landing is-loading">
+    <div class="backdrop" aria-hidden="true">
+      <div class="backdrop__glow"></div>
+      <svg class="ambient-snow" id="ambient-snow" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"></svg>
+      <svg class="sprig sprig--left" viewBox="0 0 340 360" fill="none" aria-hidden="true">
+        <path d="M-16 330C80 280 150 210 198 108" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M40 298C24 270 22 240 34 214C58 236 66 266 40 298Z" fill="currentColor"/>
+        <path d="M86 264C64 236 62 204 76 176C100 200 108 232 86 264Z" fill="currentColor"/>
+        <path d="M124 222C110 194 114 164 134 142C152 168 152 196 124 222Z" fill="currentColor"/>
+        <path d="M152 176C146 150 154 124 176 108C188 132 182 158 152 176Z" fill="currentColor"/>
+        <path d="M176 128C176 104 190 84 212 78C218 100 208 122 176 128Z" fill="currentColor"/>
+        <path d="M34 278C52 252 82 242 108 248C96 272 68 286 34 278Z" fill="currentColor"/>
+        <path d="M80 236C98 212 128 202 152 208C140 232 112 246 80 236Z" fill="currentColor"/>
+        <path d="M116 186C132 164 160 156 180 164C168 184 144 194 116 186Z" fill="currentColor"/>
+        <path d="M148 138C158 120 180 114 198 122C188 138 170 144 148 138Z" fill="currentColor"/>
+        <circle cx="62" cy="226" r="6" fill="#b94339"/>
+        <circle cx="112" cy="166" r="5.2" fill="#b94339"/>
+        <circle cx="164" cy="104" r="4.6" fill="#b94339"/>
+      </svg>
+      <svg class="sprig sprig--right" viewBox="0 0 300 300" fill="none" aria-hidden="true">
+        <path d="M314 8C238 38 184 88 150 158" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M256 44C268 66 268 92 256 112C236 94 232 68 256 44Z" fill="currentColor"/>
+        <path d="M218 72C228 92 226 114 214 132C196 116 194 94 218 72Z" fill="currentColor"/>
+        <path d="M190 104C196 122 192 142 178 156C164 140 166 122 190 104Z" fill="currentColor"/>
+        <path d="M262 72C242 60 228 42 226 22C248 30 264 46 262 72Z" fill="currentColor"/>
+        <path d="M224 102C204 92 190 76 186 56C208 62 224 78 224 102Z" fill="currentColor"/>
+        <path d="M194 136C176 128 164 114 160 96C180 102 194 116 194 136Z" fill="currentColor"/>
+        <circle cx="242" cy="102" r="5" fill="#b94339"/>
+        <circle cx="202" cy="142" r="4.4" fill="#b94339"/>
+      </svg>
+    </div>
+
+    <div class="app" id="app">
+      <canvas id="stage" aria-hidden="true"></canvas>
+
+      <div class="stage-fallback" id="stage-fallback" aria-hidden="true">
+        <svg viewBox="0 0 600 660" fill="none">
+          <defs>
+            <radialGradient id="fb-glass" cx="38%" cy="32%" r="72%">
+              <stop offset="0" stop-color="#d7f1ea" stop-opacity=".22"/>
+              <stop offset=".62" stop-color="#b9e4dc" stop-opacity=".06"/>
+              <stop offset="1" stop-color="#e3f4ef" stop-opacity=".26"/>
+            </radialGradient>
+            <radialGradient id="fb-warm" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#ffc775" stop-opacity=".8"/>
+              <stop offset="1" stop-color="#ffb65d" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="fb-wood" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#2a1712"/>
+              <stop offset=".45" stop-color="#5a3423"/>
+              <stop offset="1" stop-color="#2b1712"/>
+            </linearGradient>
+            <linearGradient id="fb-brass" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f4d28c"/>
+              <stop offset=".5" stop-color="#b98a49"/>
+              <stop offset="1" stop-color="#ecc27a"/>
+            </linearGradient>
+            <clipPath id="fb-clip"><circle cx="300" cy="262" r="228"/></clipPath>
+          </defs>
+          <ellipse cx="300" cy="268" rx="265" ry="258" fill="url(#fb-warm)" opacity=".3"/>
+          <circle cx="300" cy="262" r="228" fill="#0b2320" fill-opacity=".55"/>
+          <g clip-path="url(#fb-clip)">
+            <ellipse cx="300" cy="430" rx="250" ry="150" fill="#e9e3d6"/>
+            <path d="M92 420C160 372 232 386 300 402C370 380 448 366 512 424L512 560L92 560Z" fill="#f4efe4"/>
+            <path d="M118 486C112 426 152 384 198 394C246 368 282 398 276 454L268 548L124 548Z" fill="#f7f3ea"/>
+            <path d="M422 438L498 446L486 492L416 486Z" fill="#6fb1ba"/>
+            <path d="M438 452C456 448 470 458 484 454" stroke="#d9f2f0" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+            <g>
+              <rect x="206" y="360" width="108" height="86" rx="3" fill="#e7dcc5"/>
+              <path d="M194 364L260 304L326 364Z" fill="#f5f1e7"/>
+              <path d="M202 362L260 310L318 362" stroke="#7f2b29" stroke-width="7" stroke-linejoin="round" opacity=".85"/>
+              <rect x="240" y="392" width="28" height="54" rx="12" fill="#224a3c"/>
+              <circle cx="248" cy="420" r="2.2" fill="#f4cb77"/>
+              <rect x="274" y="386" width="24" height="22" fill="#ffc56c"/>
+              <path d="M286 386v22M274 397h24" stroke="#4a2d1f" stroke-width="2.5"/>
+              <rect x="282" y="318" width="18" height="38" fill="#6f6d68"/>
+              <rect x="280" y="314" width="22" height="7" rx="3" fill="#f4efe4"/>
+              <path d="M272 422C272 412 281 404 291 404C301 404 310 412 310 422" stroke="#f4efe4" stroke-width="2.5" opacity=".8"/>
+            </g>
+            <g>
+              <rect x="390" y="442" width="20" height="108" rx="3" fill="#a23b33"/>
+              <rect x="376" y="380" width="46" height="70" rx="8" fill="#b43f36"/>
+              <rect x="372" y="374" width="54" height="10" rx="5" fill="#f1ebe0"/>
+              <rect x="390" y="418" width="52" height="14" fill="#f1ebe0" opacity=".9"/>
+              <circle cx="420" cy="394" r="3.5" fill="#f0c26b"/>
+            </g>
+            <g>
+              <path d="M326 422L344 300L452 300L430 422Z" fill="#174536"/>
+              <path d="M336 364L354 266L446 266L432 364Z" fill="#1d5040"/>
+              <path d="M352 318L372 226L430 226L414 318Z" fill="#245c49"/>
+              <path d="M366 270L392 196L418 270Z" fill="#2b6753"/>
+              <path d="M392 198L394 180" stroke="#f0c26b" stroke-width="2"/>
+              <path d="M392 176L397 188L410 189L400 197L403 210L392 203L381 210L384 197L374 189L387 188Z" fill="#f5c66c"/>
+              <g fill="#ffd17d">
+                <circle cx="348" cy="384" r="3.4"/><circle cx="378" cy="398" r="3.4"/><circle cx="410" cy="386" r="3.4"/>
+                <circle cx="356" cy="344" r="3"/><circle cx="392" cy="354" r="3"/><circle cx="422" cy="338" r="3"/>
+                <circle cx="368" cy="302" r="2.8"/><circle cx="402" cy="312" r="2.8"/><circle cx="426" cy="296" r="2.8"/>
+                <circle cx="374" cy="262" r="2.5"/><circle cx="398" cy="244" r="2.5"/><circle cx="410" cy="270" r="2.5"/>
+              </g>
+              <path d="M396 382C390 372 398 364 404 370C410 364 418 372 412 382L404 392Z" fill="#d94a43"/>
+              <circle cx="386" cy="326" r="9" fill="#f1bd58"/>
+              <circle cx="386" cy="326" r="3" fill="#9d6a24"/>
+              <circle cx="428" cy="422" r="10" fill="#d8a23f"/>
+            </g>
+            <g>
+              <ellipse cx="202" cy="322" rx="28" ry="18" fill="#d3d3cd" opacity=".5"/>
+              <rect x="190" y="286" width="20" height="48" fill="#a43a33" transform="rotate(-7 200 310)"/>
+              <rect x="230" y="290" width="20" height="46" fill="#1f5144" transform="rotate(8 240 313)"/>
+              <circle cx="196" cy="282" r="11" fill="#e5b592"/>
+              <circle cx="234" cy="286" r="11" fill="#dcab88"/>
+              <path d="M183 278C183 268 207 266 209 278Z" fill="#f1e6d2"/>
+              <path d="M222 280C222 270 246 268 248 280Z" fill="#ad3b34"/>
+              <path d="M184 302C196 310 212 304 210 294" stroke="#f1e6d2" stroke-width="6" stroke-linecap="round"/>
+              <path d="M226 304C238 310 250 302 248 294" stroke="#e2b25d" stroke-width="6" stroke-linecap="round"/>
+            </g>
+            <g fill="#fff">
+              <circle cx="160" cy="180" r="3"/><circle cx="220" cy="132" r="2.4"/><circle cx="306" cy="108" r="2.8"/>
+              <circle cx="388" cy="146" r="3"/><circle cx="444" cy="206" r="2.4"/><circle cx="124" cy="256" r="2.4"/>
+              <circle cx="470" cy="310" r="2.2"/><circle cx="270" cy="170" r="2"/><circle cx="190" cy="232" r="2"/>
+              <circle cx="352" cy="182" r="2.2"/><circle cx="404" cy="252" r="2.6"/><circle cx="140" cy="340" r="2.2"/>
+            </g>
+          </g>
+          <circle cx="300" cy="262" r="228" fill="url(#fb-glass)" stroke="#d6eee8" stroke-opacity=".46" stroke-width="2"/>
+          <path d="M114 212C134 132 206 68 298 56" stroke="#e8f7f3" stroke-width="9" stroke-linecap="round" opacity=".22"/>
+          <path d="M144 150C160 118 184 94 212 78" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".42"/>
+          <path d="M470 310C466 332 456 352 444 368" stroke="#ffd696" stroke-width="4" stroke-linecap="round" opacity=".26"/>
+          <path d="M72 494C86 566 156 620 240 634L360 634C444 620 514 566 528 494Z" fill="url(#fb-wood)"/>
+          <path d="M72 494C160 512 440 512 528 494" stroke="url(#fb-brass)" stroke-width="12"/>
+          <path d="M96 554C180 574 420 574 504 554" stroke="url(#fb-brass)" stroke-width="6" opacity=".9"/>
+          <path d="M118 606C196 622 404 622 482 606" stroke="url(#fb-brass)" stroke-width="8"/>
+          <rect x="208" y="538" width="184" height="40" rx="5" fill="url(#fb-brass)"/>
+          <text x="300" y="565" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="22" fill="#3d2617">for you, always</text>
+        </svg>
+      </div>
+
+      <div class="grain" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand__mark" id="brand-mark"></span>
+          <span class="brand__name">A Little Christmas</span>
+        </div>
+        <button class="icon-btn sound-toggle" id="sound-toggle" type="button" aria-label="Turn sound on" aria-pressed="false"></button>
+      </header>
+
+      <main>
+        <section class="intro" id="intro" aria-labelledby="intro-title">
+          <h1 class="intro__title" id="intro-title">
+            <span>I couldn’t wrap</span>
+            <span>a whole Christmas,</span>
+            <em>so I made you one.</em>
+          </h1>
+          <p class="intro__sub" id="intro-sub">Seven wishes I couldn’t say properly, hidden in one little world. Find them, hang them on our tree, and stay till the very end.</p>
+          <div class="intro__actions">
+            <button class="btn btn--paper" id="enter" type="button">
+              <span id="enter-label">come in, gudiya</span>
+              <span class="btn__icon" id="enter-icon"></span>
+            </button>
+            <span class="intro__aside">it’s better with sound on</span>
+          </div>
+        </section>
+
+        <p class="guide" id="guide">Seven wishes are tucked around this little world. Find them, then hang them on our tree.</p>
+
+        <button class="tool tool--shake" id="shake" type="button" aria-label="Shake the snow globe">
+          <span class="tool__ring" id="shake-icon"></span>
+          <span class="tool__label">shake</span>
+        </button>
+
+        <p class="drag-note" id="drag-note">drag the globe to look around</p>
+
+        <div class="dock" id="dock">
+          <div class="hint" id="hint" role="status" aria-live="polite"></div>
+          <div class="garland" id="garland" role="group" aria-label="Seven wishes"></div>
+          <button class="btn btn--small btn--paper dock__letter" id="read-letter" type="button">Read the letter</button>
+        </div>
+
+        <div class="hover-tip" id="hover-tip" aria-hidden="true">a little something</div>
+
+        <aside class="tag" id="tag" role="dialog" aria-modal="false" aria-hidden="true" aria-labelledby="tag-title">
+          <svg class="tag__string" viewBox="0 0 110 84" fill="none" aria-hidden="true">
+            <path d="M108 6C86 10 76 22 60 26C46 30 38 30 32 42" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M108 6C90 20 82 30 66 32C52 34 42 34 35 44" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity=".55"/>
+            <circle cx="31" cy="45" r="7.5" stroke="currentColor" stroke-width="2"/>
+            <circle cx="31" cy="45" r="3.2" fill="currentColor"/>
+          </svg>
+          <div class="tag__head">
+            <div class="tag__mark" id="tag-mark"></div>
+            <div>
+              <p class="tag__kicker" id="tag-kicker">wish one of seven</p>
+              <h2 class="tag__title" id="tag-title">the star</h2>
+            </div>
+          </div>
+          <p class="tag__text" id="tag-text"></p>
+          <button class="btn btn--ink tag__action" id="tag-action" type="button">
+            <span id="tag-action-label">Hang it on the tree</span>
+            <span class="btn__icon" id="tag-action-icon"></span>
+          </button>
+          <button class="icon-btn tag__close" id="tag-close" type="button" aria-label="Close this wish"></button>
+        </aside>
+      </main>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <dialog class="letter" id="letter" aria-labelledby="letter-title">
+      <div class="letter__paper">
+        <button class="icon-btn letter__close" id="letter-close" type="button" aria-label="Close letter"></button>
+        <svg class="letter__sprig" viewBox="0 0 120 96" fill="none" aria-hidden="true">
+          <path d="M8 82C30 64 56 40 98 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M34 62C24 52 22 38 30 26C42 38 44 52 34 62Z" fill="currentColor" opacity=".85"/>
+          <path d="M54 46C46 36 46 22 56 12C66 24 66 38 54 46Z" fill="currentColor" opacity=".85"/>
+          <path d="M74 30C68 22 70 12 80 4C88 14 86 24 74 30Z" fill="currentColor" opacity=".85"/>
+          <path d="M44 54C56 48 68 50 78 60C66 68 54 66 44 54Z" fill="currentColor" opacity=".85"/>
+          <path d="M68 36C80 30 92 32 100 42C88 50 76 48 68 36Z" fill="currentColor" opacity=".85"/>
+          <circle cx="38" cy="70" r="4.2" fill="#b43c33"/>
+          <circle cx="82" cy="52" r="3.6" fill="#b43c33"/>
+          <circle cx="96" cy="26" r="3" fill="#b43c33"/>
+        </svg>
+        <p class="letter__kicker" id="letter-kicker">for my Shreya, on our little Christmas</p>
+        <h2 class="letter__title" id="letter-title">seven wishes,<br /><em>one promise.</em></h2>
+        <div class="letter__body" id="letter-body"></div>
+        <p class="letter__sign" id="letter-sign">I'll always try to be your Santa claus gudiya</p>
+        <p class="letter__ps" id="letter-ps">i love you.. Shreya bacha meri jaana meri nanhi gudiya..</p>
+        <div class="letter__actions">
+          <button class="btn btn--ink" id="postcard" type="button">
+            <span class="btn__icon" id="postcard-icon"></span>
+            <span id="postcard-label">Save the postcard</span>
+          </button>
+          <button class="btn btn--text" id="wander" type="button">Back to our little world</button>
+        </div>
+      </div>
+    </dialog>
+
+    <noscript>
+      <article class="noscript">
+        <p class="letter__kicker">for my Shreya, on our little Christmas</p>
+        <h1>seven wishes,<br /><em>one promise.</em></h1>
+        <p>i didn't know how to say all of this without messing it up, so i made you a whole little Christmas instead. seven wishes are hiding in here, Shreya. every one of them is for you.</p>
+        <ol class="noscript__wishes">
+          <li>i wish that jaana stays happy.. her smile is the very force that keeps me moving i... don't ever want that to fade I'll do everything it takes to make sure you keep smiling bache</li>
+          <li>i wish that meri gudiya hamesha healthy rahe... it's my right to take care of her &amp; nothing exists that can take it away from me.. i know I'm the reason for your bad health but I'll take care jaana I'll make sure your healthy meri golumolu</li>
+          <li>i wish that jaana always stays happy...not just smiling not just from outside... not just believing a lie..  actually by heart...not hurt not upset inside but the warmest &amp; happiest form of happiness that melts my cold heart every damn time...</li>
+          <li>i wish that we meet as soon as possible... it's now really really hard to hold up ... it's hard to live without just seeing her once touching her once... apologise for everything...</li>
+          <li>i wish that i finally become what I want for her .. i never wanted the cost of my stupidity to be her smile &amp; happiness..m i was mistaken i wish she forgives me &amp; gives me another chance because this time there's no catch no guilt no regret... for her...but it's just a regret for me...i became the thing I wanted to protect her from "harm"..she ruined her health with anxiety... tablets..all because of me &amp; my stupidity i wish for a second chance that I know i don't deserve</li>
+          <li>i wish that meri Shreya bacha lives her life to the fullest not always hesitating or...just zoning out about not trying to...haha not trying to make me upset i want you if there's anyone hearing this any force or anything just kill the very roots i hate this i really hate myself for what I did to her....i want to be how i was way before I want to be actually good for her</li>
+          <li>and my final wish we always stay together &amp; i can take care of her actually I can really make her happy &amp; smile and and not regret things...not regret introducing my uncivilized self to others not embarassed...not scolded because of my idiotic actions...not anxious ever &amp; i be the source that calms her down ...not the reason...i want her to be surrounded by people who love her &amp; whom she loves i stripped her of everything... i want her to be happy... i left her with no one but me...i want her to smile stay happy...&amp; enjoy without guilt...that I make her feel...&amp; i wish for the strength to do it &amp; protect her from everything even...myself...i wish to be what is best for her... that's all</li>
+        </ol>
+        <p class="letter__sign">I'll always try to be your Santa claus gudiya</p>
+        <p class="letter__ps">i love you.. Shreya bacha meri jaana meri nanhi gudiya..</p>
+      </article>
+    </noscript>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
